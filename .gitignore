@@ -1,0 +1,26 @@
+# IDEs
+.idea
+
+# Build output
+dist
+
+# Dependencies
+node_modules
+
+# Crawlee storage
+apify_storage
+crawlee_storage
+storage
+
+# Environment variables
+.env
+
+# Google OAuth credentials — generated locally, never commit
+credentials.json
+token.json
+
+# Proxy list — may contain credentials
+proxies.txt
+
+# Scraper deduplication state
+seenLinks.json

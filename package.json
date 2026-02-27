@@ -1,0 +1,26 @@
+{
+   "name": "reklama5-scraper",
+   "version": "1.0.0",
+   "type": "module",
+   "description": "A web scraper for reklama5.mk that monitors classified listings and exports them to Google Sheets.",
+   "dependencies": {
+      "@google-cloud/local-auth": "^2.1.0",
+      "crawlee": "^3.0.0",
+      "dotenv": "^16.0.0",
+      "googleapis": "^105.0.0"
+   },
+   "devDependencies": {
+      "@apify/tsconfig": "^0.1.0",
+      "@types/node": "^18.0.0",
+      "ts-node": "^10.8.0",
+      "typescript": "^5.0.0"
+   },
+   "scripts": {
+      "start": "npm run start:dev",
+      "start:prod": "node dist/main.js",
+      "start:dev": "node --no-warnings=ExperimentalWarning --loader ts-node/esm src/main.ts",
+      "build": "tsc"
+   },
+   "author": "mihae",
+   "license": "ISC"
+}
