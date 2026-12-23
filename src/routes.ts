@@ -1,6 +1,6 @@
 import { createCheerioRouter } from "crawlee";
 import { addData } from "./storage/googleSheets.js";
-import { isSeenLink, addSeenLink } from "./storage/seen_links.js";
+import { isSeenLink } from "./storage/seen_links.js";
 import { config } from "./config.js";
 import type { ListingData } from "./interfaces/ListingData.js";
 
@@ -42,11 +42,15 @@ function stringToDate(str: string): Date {
       const day = parseInt(parts[0]);
       const month = MACEDONIAN_MONTHS[parts[1]];
       const [hour, minute] = parts[2].split(":").map(Number);
-      return new Date(now.getFullYear(), month, day, hour, minute);
+      const date = new Date(now.getFullYear(), month, day, hour, minute);
+      // No year is shown, so in January a "28 дек" listing belongs to last year.
+      if (date.getTime() > now.getTime() + 24 * 60 * 60 * 1000) date.setFullYear(now.getFullYear() - 1);
+      return date;
    }
 
    // Fallback: DD.MM.YYYY HH:MM
    const [datePart, timePart] = str.split(" ");
+   if (!timePart) return new Date(NaN);
    const [day, month, year] = datePart.split(".").map(Number);
    const [hour, minute] = timePart.split(":").map(Number);
    return new Date(year, month - 1, day, hour, minute);
@@ -61,7 +65,7 @@ function cleanText(str: string): string {
 }
 
 function parsePrice(text: string): number {
-   const price = parseInt(text.replace(",", "").replace(".", ""));
+   const price = parseInt(text.replace(/[.,]/g, ""));
    const lower = text.toLowerCase();
    if (lower.includes("mkd") || lower.includes("мкд")) {
       return Math.round(price / config.mkdToEurRate);
@@ -142,7 +146,7 @@ router.addHandler("reklama5_details", async ({ request, $, enqueueLinks }) => {
    const price = parsePrice($(".mb-0.defaultBlue").text());
    const location = cleanText($("div.col-4:nth-child(3) > div:nth-child(1) > p").text());
    const dateString = $("div.col-4:nth-child(3) > div:nth-child(1) > span:nth-child(1) > small").text();
-   const date = stringToDate(dateString);
+   const date = stringToDate(cleanText(dateString));
 
    const tableColumns: string[] = [];
    $("div[class='col-8'] .row > div:nth-child(odd) p").each((_, el) => {
@@ -175,20 +179,20 @@ router.addHandler("reklama5_details", async ({ request, $, enqueueLinks }) => {
    });
 });
 
-router.addHandler("reklama5_images", async ({ request, $ }) => {
+router.addHandler("reklama5_images", async ({ request, $, json }) => {
    const { postData } = request.userData as { postData: Omit<ListingData, "imagesLinks"> };
 
-   // This endpoint returns JSON. CheerioCrawler loads the body into Cheerio;
-   // $.text() extracts the raw text content of the document (the JSON string).
+   // This endpoint returns JSON. Crawlee parses it into `json` when it is served as
+   // application/json. When it is served as HTML, the JSON string is the document text.
    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-   const rawJson = ($ as any).text() as string;
-   const imagesData = JSON.parse(rawJson) as { values: string[] };
+   const imagesData = (json ?? JSON.parse(($ as any).text())) as { values: string[] };
 
    const listing: ListingData = {
       ...postData,
+      // The request queue stores userData as JSON, so the date comes back as a string (or null if invalid).
+      date: new Date(postData.date ?? NaN),
       imagesLinks: imagesData.values ?? [],
    };
 
    await addData(listing);
-   addSeenLink(listing.url);
 });

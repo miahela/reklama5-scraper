@@ -2,10 +2,13 @@
    "name": "reklama5-scraper",
    "version": "1.0.0",
    "type": "module",
+   "engines": {
+      "node": ">=20.19"
+   },
    "description": "A web scraper for reklama5.mk that monitors classified listings and exports them to Google Sheets.",
    "dependencies": {
       "@google-cloud/local-auth": "^2.1.0",
-      "crawlee": "^3.0.0",
+      "crawlee": "^3.18.4",
       "dotenv": "^16.0.0",
       "googleapis": "^105.0.0"
    },
@@ -19,7 +22,8 @@
       "start": "npm run start:dev",
       "start:prod": "node dist/main.js",
       "start:dev": "node --no-warnings=ExperimentalWarning --loader ts-node/esm src/main.ts",
-      "build": "tsc"
+      "build": "tsc",
+      "test": "npm run build && node --test test/scraper.test.mjs"
    },
    "author": "mihae",
    "license": "ISC"

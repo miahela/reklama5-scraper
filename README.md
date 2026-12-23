@@ -1,101 +1,119 @@
 # Reklama5 Scraper
 
-A Node.js/TypeScript web scraper for [reklama5.mk](https://www.reklama5.mk), a Macedonian classifieds website. It monitors new listings, filters by price and recency, and exports results to a Google Sheets spreadsheet.
+Watches [reklama5.mk](https://www.reklama5.mk), a Macedonian classifieds site, and sends new listings that match your filters to a Google Sheet.
 
-## Features
+Checking classifieds by hand means reading the same ads over and over. This scraper remembers what it already exported, so each run only adds listings you have not seen yet.
 
-- Scrapes listing pages with automatic pagination
-- Filters listings by configurable price ceiling (EUR) and age (within the past week)
-- Excludes listings based on a configurable keyword list
-- Deduplicates across runs — previously seen listings are never re-exported
-- Exports data to Google Sheets in batch, including listing details, seller info, and image links
-- All configuration via environment variables — no hardcoded values
+<!-- Screenshot: save one as docs/screenshot.png (hide seller names and phone numbers), then replace this comment with ![Exported listings in Google Sheets](docs/screenshot.png) -->
 
-## Prerequisites
+## What it does
 
-- Node.js v18 or higher
-- A Google account with access to Google Sheets
-- A Google Cloud project with the **Google Sheets API** enabled and **OAuth 2.0** credentials
+- Crawls search result pages and follows the pagination
+- Keeps listings from the past week that are under a price limit, converting MKD prices to EUR
+- Skips titles that contain excluded keywords, such as "for sale" and "wanted" posts
+- Opens each matching listing and collects its details, seller info and image links
+- Writes rows to Google Sheets in batches
+- Marks a listing as seen only after its row was written, so a failed export is picked up again on the next run
 
-## Setup
+## Stack
 
-### 1. Clone and install
+TypeScript, Node.js, [Crawlee](https://crawlee.dev) (CheerioCrawler), Google Sheets API (`googleapis`) with OAuth, `node:test`
+
+## How to run
+
+You need Node.js 20.19 or higher and a Google account.
+
+### 1. Install
 
 ```bash
-git clone https://github.com/your-username/reklama5-scraper.git
+git clone https://github.com/miahela/reklama5-scraper.git
 cd reklama5-scraper
 npm install
 ```
 
-### 2. Configure Google Sheets credentials
+### 2. Set up Google Sheets access
 
-1. Go to the [Google Cloud Console](https://console.cloud.google.com)
-2. Create a project (or select an existing one)
-3. Enable the **Google Sheets API**
-4. Under **Credentials**, create an **OAuth 2.0 Client ID** (application type: *Desktop app*)
-5. Download the credentials JSON and save it as **`credentials.json`** in the project root
+1. Create a project in the [Google Cloud Console](https://console.cloud.google.com)
+2. Enable the **Google Sheets API**
+3. Under **Credentials**, create an **OAuth 2.0 Client ID** with the application type *Desktop app*
+4. Download the JSON file and save it as `credentials.json` in the project root
 
-> On first run, a browser window opens for you to authorise the app. A `token.json` file is then saved automatically for subsequent runs.
+The first run opens a browser window so you can approve access. After that, the sign-in is saved in `token.json`. Both files are gitignored.
 
-### 3. Create a Google Sheets spreadsheet
-
-Create a new spreadsheet and copy its ID from the URL:
-
-```
-https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>/edit
-```
-
-### 4. Configure environment variables
+### 3. Configure
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and fill in at minimum `SPREADSHEET_ID`. See the [Configuration](#configuration) section for all options.
+Create a spreadsheet and put its ID in `.env` as `SPREADSHEET_ID`. The ID is the part of the URL between `/d/` and `/edit`.
 
-## Usage
+### 4. Start
 
 ```bash
-# Development (runs TypeScript directly via ts-node)
+# Run the TypeScript source directly
 npm start
 
-# Production (compile first, then run)
+# Or compile first, then run
 npm run build
 npm run start:prod
 ```
 
-The scraper will:
-1. Authenticate with Google Sheets
-2. Load previously seen links from `seenLinks.json`
-3. Crawl listing pages, following pagination until it runs out of new/qualifying listings
-4. Export all new listings to your spreadsheet in batches
-
 ## Configuration
 
-All settings are read from environment variables (defined in `.env`):
+Settings are read from `.env`:
 
-| Variable              | Required | Description                                                              | Default  |
-|-----------------------|----------|--------------------------------------------------------------------------|----------|
-| `SPREADSHEET_ID`      | **Yes**  | Google Sheets spreadsheet ID                                             | —        |
-| `SHEET_ID`            | No       | Numeric sheet tab ID (found in the URL after `gid=`; `0` = first sheet) | `0`      |
-| `MAX_PRICE_EUR`       | No       | Maximum listing price in EUR — listings above this are skipped           | `4000`   |
-| `MKD_TO_EUR_RATE`     | No       | MKD → EUR conversion rate for price normalisation                        | `61.5`   |
-| `MAX_CONCURRENCY`     | No       | Number of concurrent crawler requests                                    | `2`      |
-| `MAX_REQUEST_RETRIES` | No       | Request retry attempts on failure                                        | `10`     |
-| `START_URL`           | No       | Starting URL — use this to change the city, category, or search query    | Skopje-area listings |
+| Variable              | Required | Description                                                       | Default              |
+|-----------------------|----------|-------------------------------------------------------------------|----------------------|
+| `SPREADSHEET_ID`      | **Yes**  | Google Sheets spreadsheet ID                                      |                      |
+| `SHEET_ID`            | No       | Numeric tab ID, found in the URL after `gid=` (`0` = first sheet) | `0`                  |
+| `MAX_PRICE_EUR`       | No       | Listings above this price are skipped                             | `4000`               |
+| `MKD_TO_EUR_RATE`     | No       | How many MKD make one EUR                                         | `61.5`               |
+| `MAX_CONCURRENCY`     | No       | Number of requests running at the same time                       | `2`                  |
+| `MAX_REQUEST_RETRIES` | No       | Retries for a failed request                                      | `10`                 |
+| `START_URL`           | No       | Search page to start from                                         | Skopje area listings |
 
-## Project Structure
+To change the city, category or search text, run a search on reklama5.mk and paste the resulting URL into `START_URL`. To change the excluded keywords, edit `EXCLUDED_KEYWORDS` in `src/routes.ts`.
+
+## Output
+
+Each listing becomes one row, in this column order:
+
+URL, title, price (EUR), location, date, seller name, seller phone, details, description, image links
+
+The price cell stays empty for listings without a numeric price. The scraper does not write a header row, so add your own if you want one.
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests run the real crawler against made-up pages with a fake HTTP client and a fake Sheets client. They need no internet access or Google account.
+
+## Known limits
+
+- Crawling stops at the first results page where nothing matches, so matches on later pages can be missed.
+- The page selectors depend on the current reklama5.mk layout. If the site changes, update them in `src/routes.ts`.
+- The MKD to EUR rate is a fixed setting, not a live rate.
+- If the connection drops right after Google accepts a batch, those rows can be written again on a retry.
+- While your Google Cloud app is in "Testing" mode, Google expires the sign-in after 7 days. Delete `token.json` and run again to sign in.
+- Rows contain seller names and phone numbers. Keep the sheet private, and check the site's terms before you run this regularly.
+
+## Project structure
 
 ```
 src/
-├── main.ts                Entry point — initialises the crawler and starts scraping
-├── routes.ts              Crawlee route handlers (pagination → details → images)
-├── config.ts              Centralised configuration read from environment variables
+├── main.ts                Entry point, starts the crawler
+├── routes.ts              Page handlers (search results, details, images)
+├── config.ts              Settings read from .env
 ├── storage/
-│   ├── googleSheets.ts    Google Sheets API integration (batch writes, OAuth)
-│   └── seen_links.ts      Persistent deduplication via a local JSON file
+│   ├── googleSheets.ts    Google sign-in and batch writes
+│   └── seen_links.ts      Remembers exported links in seenLinks.json
 └── interfaces/
-    └── ListingData.ts     TypeScript interface for a scraped listing
+    └── ListingData.ts     Shape of a scraped listing
+test/
+└── scraper.test.mjs       Offline tests
 ```
 
 ## License

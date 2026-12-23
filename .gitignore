@@ -10,7 +10,7 @@ node_modules
 # Crawlee storage
 apify_storage
 crawlee_storage
-storage
+/storage
 
 # Environment variables
 .env
