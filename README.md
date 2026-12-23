@@ -4,7 +4,9 @@ Watches [reklama5.mk](https://www.reklama5.mk), a Macedonian classifieds site, a
 
 Checking classifieds by hand means reading the same ads over and over. This scraper remembers what it already exported, so each run only adds listings you have not seen yet.
 
-<!-- Screenshot: save one as docs/screenshot.png (hide seller names and phone numbers), then replace this comment with ![Exported listings in Google Sheets](docs/screenshot.png) -->
+![Crawl log and three scraped listings](docs/screenshot.png)
+
+*A short test run against the live site, limited to 3 listings, with a stand-in for Google Sheets and a line logged per request. Listing IDs, seller names and phone numbers are masked. The prices of 1 are what the sellers entered.*
 
 ## What it does
 
@@ -21,7 +23,7 @@ TypeScript, Node.js, [Crawlee](https://crawlee.dev) (CheerioCrawler), Google She
 
 ## How to run
 
-You need Node.js 20.19 or higher and a Google account.
+You need Node.js 22.15 or higher and a Google account. On Windows, the HTTP client that Crawlee uses also needs the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-US/cpp/windows/latest-supported-vc-redist).
 
 ### 1. Install
 

@@ -37,8 +37,10 @@ export async function authorizeGoogleSheets(): Promise<void> {
       );
    }
 
-   const auth = google.auth.fromJSON(JSON.parse(fs.readFileSync(TOKEN_PATH, "utf8")));
-   sheets = google.sheets({ version: "v4", auth: auth as sheets_v4.Options["auth"] });
+   const token = JSON.parse(fs.readFileSync(TOKEN_PATH, "utf8"));
+   const auth = new google.auth.OAuth2(token.client_id, token.client_secret);
+   auth.setCredentials({ refresh_token: token.refresh_token });
+   sheets = google.sheets({ version: "v4", auth });
 }
 
 /** Queues a listing and writes to the sheet once a full batch is ready. */

@@ -1,4 +1,4 @@
-import { CheerioCrawler, Request } from "crawlee";
+import { CheerioCrawler, Request } from "@crawlee/cheerio";
 import { authorizeGoogleSheets, finishBatch } from "./storage/googleSheets.js";
 import { loadSeenLinks } from "./storage/seen_links.js";
 import { config } from "./config.js";

@@ -1,10 +1,15 @@
-import { createCheerioRouter } from "crawlee";
+import { createCheerioRouter, EnqueueStrategy } from "@crawlee/cheerio";
 import { addData } from "./storage/googleSheets.js";
 import { isSeenLink } from "./storage/seen_links.js";
 import { config } from "./config.js";
 import type { ListingData } from "./interfaces/ListingData.js";
 
 export const router = createCheerioRouter();
+
+const BASE_URL = "https://www.reklama5.mk";
+
+// Resolve relative links against the site and never leave it.
+const SAME_SITE = { baseUrl: BASE_URL, strategy: EnqueueStrategy.SameHostname };
 
 const MACEDONIAN_MONTHS: Record<string, number> = {
    јан: 0, фев: 1, мар: 2, апр: 3, мај: 4, јун: 5,
@@ -87,7 +92,7 @@ function containsExcludedKeyword(str: string): boolean {
    return EXCLUDED_KEYWORDS.some((word) => lower.includes(word));
 }
 
-router.addHandler("reklama5_pagination", async ({ $, log, enqueueLinks }) => {
+router.addHandler("reklama5_pagination", async ({ $, log, addRequests }) => {
    const detailLinks: string[] = [];
 
    $(".row.ad-top-div").each((_, element) => {
@@ -115,7 +120,7 @@ router.addHandler("reklama5_pagination", async ({ $, log, enqueueLinks }) => {
       const link = $(element).find(".SearchAdTitle").attr("href");
       if (!link) return;
 
-      const fullUrl = `https://www.reklama5.mk${link}`;
+      const fullUrl = `${BASE_URL}${link}`;
       const title = cleanText($(element).find(".SearchAdTitle").text());
 
       if (
@@ -130,18 +135,15 @@ router.addHandler("reklama5_pagination", async ({ $, log, enqueueLinks }) => {
 
    if (detailLinks.length === 0) return;
 
-   await enqueueLinks({ urls: detailLinks, label: "reklama5_details" });
+   await addRequests(detailLinks, { ...SAME_SITE, label: "reklama5_details" });
 
    const nextPage = $(`a[title="Следна"]`).attr("href");
    if (nextPage) {
-      await enqueueLinks({
-         urls: [`https://www.reklama5.mk${nextPage}`],
-         label: "reklama5_pagination",
-      });
+      await addRequests([nextPage], { ...SAME_SITE, label: "reklama5_pagination" });
    }
 });
 
-router.addHandler("reklama5_details", async ({ request, $, enqueueLinks }) => {
+router.addHandler("reklama5_details", async ({ request, $, addRequests }) => {
    const url = request.url;
    const price = parsePrice($(".mb-0.defaultBlue").text());
    const location = cleanText($("div.col-4:nth-child(3) > div:nth-child(1) > p").text());
@@ -150,7 +152,7 @@ router.addHandler("reklama5_details", async ({ request, $, enqueueLinks }) => {
 
    const tableColumns: string[] = [];
    $("div[class='col-8'] .row > div:nth-child(odd) p").each((_, el) => {
-      tableColumns.push(cleanText($(el).text()));
+      tableColumns.push(cleanText($(el).text()).replace(/:$/, ""));
    });
 
    const tableValues: string[] = [];
@@ -172,8 +174,8 @@ router.addHandler("reklama5_details", async ({ request, $, enqueueLinks }) => {
    };
 
    const adId = url.split("ad=")[1];
-   await enqueueLinks({
-      urls: [`https://www.reklama5.mk/apiWeb/GetXXLImages?adId=${adId}`],
+   await addRequests([`/apiWeb/GetXXLImages?adId=${adId}`], {
+      ...SAME_SITE,
       label: "reklama5_images",
       userData: { postData },
    });
@@ -191,7 +193,8 @@ router.addHandler("reklama5_images", async ({ request, $, json }) => {
       ...postData,
       // The request queue stores userData as JSON, so the date comes back as a string (or null if invalid).
       date: new Date(postData.date ?? NaN),
-      imagesLinks: imagesData.values ?? [],
+      // The site leaves out "https:", which would not work as a link in a sheet.
+      imagesLinks: (imagesData.values ?? []).map((link) => new URL(link, BASE_URL).href),
    };
 
    await addData(listing);
